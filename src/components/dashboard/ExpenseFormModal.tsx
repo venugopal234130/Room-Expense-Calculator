@@ -1,6 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { FileText, Image as ImageIcon, Trash2, UploadCloud, X } from "lucide-react";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { createPortal } from "react-dom";
 import { useForm } from "react-hook-form";
 import {
   EXPENSE_CATEGORIES,
@@ -112,6 +113,8 @@ export function ExpenseFormModal({
 
   useEffect(() => {
     if (!open) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
         if (pendingObjectUrlRef.current) {
@@ -122,7 +125,10 @@ export function ExpenseFormModal({
       }
     }
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
   }, [open, onClose]);
 
   if (!open) return null;
@@ -182,7 +188,7 @@ export function ExpenseFormModal({
 
   const isEditing = Boolean(initialExpense);
 
-  return (
+  return createPortal(
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
       onClick={(event) => {
@@ -477,6 +483,7 @@ export function ExpenseFormModal({
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

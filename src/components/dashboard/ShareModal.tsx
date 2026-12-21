@@ -10,6 +10,7 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   fetchReceiptPdfBlob,
   generateAndSendPdfs,
@@ -80,6 +81,20 @@ export function ShareModal({
       active = false;
     };
   }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") onClose();
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [open, onClose]);
 
   if (!open) return null;
 
@@ -164,7 +179,7 @@ export function ShareModal({
     return `${base}${notePart} Download PDF: ${absUrl}`;
   }
 
-  return (
+  return createPortal(
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
       onClick={(event) => {
@@ -428,6 +443,7 @@ export function ShareModal({
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
