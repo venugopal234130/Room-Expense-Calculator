@@ -23,6 +23,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   EXPENSE_CATEGORIES,
   EXPENSE_STATUSES,
@@ -558,60 +559,63 @@ export function ExpenseSection({ defaultPaidBy, isAdmin = false }: ExpenseSectio
         </Suspense>
       ) : null}
 
-      {previewReceipt ? (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-[2px]"
-          onClick={(event) => {
-            if (event.target === event.currentTarget) closeReceiptPreview();
-          }}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Receipt preview"
-            className="w-full max-w-xl overflow-hidden rounded-3xl bg-white shadow-2xl"
-          >
-            <div className="flex items-center justify-between border-b border-black/5 px-5 py-4">
-              <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-ink">{previewReceipt.name}</p>
-                <p className="text-xs text-slate-500">{formatFileSize(previewReceipt.size)}</p>
-              </div>
-              <button
-                type="button"
-                onClick={closeReceiptPreview}
-                aria-label="Close receipt preview"
-                className="inline-flex size-9 items-center justify-center rounded-xl text-slate-500 transition hover:bg-stone-100 hover:text-ink"
+      {previewReceipt
+        ? createPortal(
+            <div
+              className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-[2px]"
+              onClick={(event) => {
+                if (event.target === event.currentTarget) closeReceiptPreview();
+              }}
+            >
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-label="Receipt preview"
+                className="w-full max-w-xl overflow-hidden rounded-3xl bg-white shadow-2xl"
               >
-                <X className="size-5" aria-hidden="true" />
-              </button>
-            </div>
-            <div className="flex max-h-[70svh] items-center justify-center overflow-auto bg-stone-50 p-4">
-              {previewReceipt.type.startsWith("image/") && previewReceipt.previewUrl ? (
-                <img
-                  src={previewReceipt.previewUrl}
-                  alt={previewReceipt.name}
-                  className="max-h-[62svh] rounded-xl object-contain"
-                />
-              ) : (
-                <div className="flex flex-col items-center gap-3 py-8 text-center">
-                  <FileText className="size-10 text-harbor" aria-hidden="true" />
-                  <p className="text-sm text-slate-600">PDF receipt attached.</p>
-                  {previewReceipt.previewUrl ? (
-                    <a
-                      href={previewReceipt.previewUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="rounded-xl bg-harbor px-4 py-2 text-sm font-semibold text-white transition hover:bg-harbor-dark"
-                    >
-                      Open PDF
-                    </a>
-                  ) : null}
+                <div className="flex items-center justify-between border-b border-black/5 px-5 py-4">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-ink">{previewReceipt.name}</p>
+                    <p className="text-xs text-slate-500">{formatFileSize(previewReceipt.size)}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={closeReceiptPreview}
+                    aria-label="Close receipt preview"
+                    className="inline-flex size-9 items-center justify-center rounded-xl text-slate-500 transition hover:bg-stone-100 hover:text-ink"
+                  >
+                    <X className="size-5" aria-hidden="true" />
+                  </button>
                 </div>
-              )}
-            </div>
-          </div>
-        </div>
-      ) : null}
+                <div className="flex max-h-[70svh] items-center justify-center overflow-auto bg-stone-50 p-4">
+                  {previewReceipt.type.startsWith("image/") && previewReceipt.previewUrl ? (
+                    <img
+                      src={previewReceipt.previewUrl}
+                      alt={previewReceipt.name}
+                      className="max-h-[62svh] rounded-xl object-contain"
+                    />
+                  ) : (
+                    <div className="flex flex-col items-center gap-3 py-8 text-center">
+                      <FileText className="size-10 text-harbor" aria-hidden="true" />
+                      <p className="text-sm text-slate-600">PDF receipt attached.</p>
+                      {previewReceipt.previewUrl ? (
+                        <a
+                          href={previewReceipt.previewUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="rounded-xl bg-harbor px-4 py-2 text-sm font-semibold text-white transition hover:bg-harbor-dark"
+                        >
+                          Open PDF
+                        </a>
+                      ) : null}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>,
+            document.body,
+          )
+        : null}
     </section>
   );
 }
