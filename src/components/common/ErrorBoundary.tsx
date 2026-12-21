@@ -24,7 +24,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     return (
       <div className="flex min-h-svh items-center justify-center bg-paper px-6">
         <div className="max-w-md rounded-3xl bg-white p-8 text-center shadow-[0_24px_80px_-40px_rgba(16,33,30,0.5)]">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-harbor">RoomRentExpense Calculator</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-harbor">FlatWallet</p>
           <h1 className="mt-3 text-2xl font-semibold tracking-tight">Something went wrong</h1>
           <p className="mt-2 text-sm leading-6 text-slate-600">
             The page hit an unexpected error. Reload to continue signing in.

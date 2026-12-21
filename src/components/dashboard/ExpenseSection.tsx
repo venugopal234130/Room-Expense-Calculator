@@ -1,4 +1,5 @@
 import {
+  Calendar,
   Droplets,
   FileText,
   Flame,
@@ -12,13 +13,16 @@ import {
   ShoppingBasket,
   Sparkles,
   Trash2,
+  TrendingUp,
+  Users,
+  Wallet,
   Wifi,
   Wrench,
   X,
   Zap,
   type LucideIcon,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import {
   EXPENSE_CATEGORIES,
   EXPENSE_STATUSES,
@@ -42,7 +46,10 @@ import {
 import { Alert } from "../common/Alert.tsx";
 import { Button } from "../common/Button.tsx";
 import { ExpenseFormModal } from "./ExpenseFormModal.tsx";
-import { ShareModal } from "./ShareModal.tsx";
+
+const ShareModal = lazy(() =>
+  import("./ShareModal.tsx").then((m) => ({ default: m.ShareModal })),
+);
 
 const CATEGORY_ICONS: Record<ExpenseCategory, LucideIcon> = {
   "Room Rent": Home,
@@ -246,9 +253,9 @@ export function ExpenseSection({ defaultPaidBy, isAdmin = false }: ExpenseSectio
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-harbor">
-            RoomRentExpense Calculator
+            FlatWallet
           </p>
-          <h2 id="expenses-heading" className="mt-1.5 text-2xl font-semibold tracking-tight text-ink">
+          <h2 id="expenses-heading" className="mt-1.5 text-2xl font-bold tracking-[-0.025em] text-ink">
             Expenses
           </h2>
           <p className="mt-1 text-sm text-slate-600">
@@ -284,37 +291,61 @@ export function ExpenseSection({ defaultPaidBy, isAdmin = false }: ExpenseSectio
         </Alert>
       ) : null}
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-3xl border border-black/5 bg-white p-5 shadow-[0_20px_60px_-48px_rgba(16,33,30,0.45)]">
-          <p className="text-xs font-medium uppercase tracking-wider text-slate-500">Total expenses</p>
-          <p className="mt-2 text-2xl font-semibold tracking-tight text-ink">
+      <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="group rounded-3xl border border-slate-900/[0.06] bg-white p-5 shadow-[0_18px_50px_-38px_rgba(11,31,28,0.35)] transition hover:-translate-y-0.5 hover:shadow-[0_24px_60px_-38px_rgba(11,31,28,0.45)]">
+          <div className="flex items-center justify-between">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+              Total expenses
+            </p>
+            <span className="flex size-8 items-center justify-center rounded-xl bg-stone-100 text-slate-600 transition group-hover:bg-foam group-hover:text-harbor">
+              <Wallet className="size-4" aria-hidden="true" />
+            </span>
+          </div>
+          <p className="mt-3 text-2xl font-bold tracking-tight text-ink tabular-nums">
             {formatCurrency(stats.total)}
           </p>
           <p className="mt-1 text-xs text-slate-500">
             {expenses.length} {expenses.length === 1 ? "entry" : "entries"}
           </p>
         </div>
-        <div className="rounded-3xl border border-black/5 bg-white p-5 shadow-[0_20px_60px_-48px_rgba(16,33,30,0.45)]">
-          <p className="text-xs font-medium uppercase tracking-wider text-slate-500">This month</p>
-          <p className="mt-2 text-2xl font-semibold tracking-tight text-ink">
+        <div className="group rounded-3xl border border-slate-900/[0.06] bg-white p-5 shadow-[0_18px_50px_-38px_rgba(11,31,28,0.35)] transition hover:-translate-y-0.5 hover:shadow-[0_24px_60px_-38px_rgba(11,31,28,0.45)]">
+          <div className="flex items-center justify-between">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+              This month
+            </p>
+            <span className="flex size-8 items-center justify-center rounded-xl bg-stone-100 text-slate-600 transition group-hover:bg-foam group-hover:text-harbor">
+              <Calendar className="size-4" aria-hidden="true" />
+            </span>
+          </div>
+          <p className="mt-3 text-2xl font-bold tracking-tight text-ink tabular-nums">
             {formatCurrency(stats.thisMonth)}
           </p>
           <p className="mt-1 text-xs text-slate-500">Current calendar month</p>
         </div>
-        <div className="rounded-3xl border border-black/5 bg-white p-5 shadow-[0_20px_60px_-48px_rgba(16,33,30,0.45)]">
-          <p className="text-xs font-medium uppercase tracking-wider text-slate-500">
-            Avg. split share
-          </p>
-          <p className="mt-2 text-2xl font-semibold tracking-tight text-harbor">
+        <div className="group rounded-3xl border border-teal-800/15 bg-gradient-to-br from-white to-foam/70 p-5 shadow-[0_18px_50px_-38px_rgba(13,122,111,0.4)] transition hover:-translate-y-0.5 hover:shadow-[0_24px_60px_-38px_rgba(13,122,111,0.5)]">
+          <div className="flex items-center justify-between">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-harbor">
+              Avg. split share
+            </p>
+            <span className="flex size-8 items-center justify-center rounded-xl bg-harbor/10 text-harbor">
+              <Users className="size-4" aria-hidden="true" />
+            </span>
+          </div>
+          <p className="mt-3 text-2xl font-bold tracking-tight text-harbor tabular-nums">
             {formatCurrency(stats.totalShare)}
           </p>
-          <p className="mt-1 text-xs text-slate-500">Sum of per-person shares</p>
+          <p className="mt-1 text-xs text-slate-600">Sum of per-person shares</p>
         </div>
-        <div className="rounded-3xl border border-black/5 bg-white p-5 shadow-[0_20px_60px_-48px_rgba(16,33,30,0.45)]">
-          <p className="text-xs font-medium uppercase tracking-wider text-slate-500">
-            Pending / receipts
-          </p>
-          <p className="mt-2 text-2xl font-semibold tracking-tight text-ink">
+        <div className="group rounded-3xl border border-slate-900/[0.06] bg-white p-5 shadow-[0_18px_50px_-38px_rgba(11,31,28,0.35)] transition hover:-translate-y-0.5 hover:shadow-[0_24px_60px_-38px_rgba(11,31,28,0.45)]">
+          <div className="flex items-center justify-between">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+              Pending / receipts
+            </p>
+            <span className="flex size-8 items-center justify-center rounded-xl bg-amber-50 text-amber-700">
+              <TrendingUp className="size-4" aria-hidden="true" />
+            </span>
+          </div>
+          <p className="mt-3 text-2xl font-bold tracking-tight text-ink tabular-nums">
             {formatCurrency(stats.pendingAmount)}
           </p>
           <p className="mt-1 text-xs text-slate-500">
@@ -323,7 +354,7 @@ export function ExpenseSection({ defaultPaidBy, isAdmin = false }: ExpenseSectio
         </div>
       </div>
 
-      <div className="rounded-3xl border border-black/5 bg-white p-4 shadow-[0_20px_60px_-48px_rgba(16,33,30,0.45)] sm:p-6">
+      <div className="rounded-3xl border border-slate-900/[0.06] bg-white p-4 shadow-[0_18px_50px_-38px_rgba(11,31,28,0.35)] sm:p-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <div className="relative flex-1">
             <Search
@@ -368,8 +399,25 @@ export function ExpenseSection({ defaultPaidBy, isAdmin = false }: ExpenseSectio
         </div>
 
         {loading ? (
-          <div className="mt-6 rounded-2xl border border-dashed border-black/10 bg-stone-50/60 px-6 py-10 text-center">
-            <p className="text-sm text-slate-500">Loading expenses...</p>
+          <div className="mt-6 space-y-3" aria-label="Loading expenses" aria-busy="true">
+            {[0, 1, 2].map((idx) => (
+              <div
+                key={idx}
+                className="flex items-center justify-between gap-4 rounded-2xl border border-slate-900/[0.04] bg-stone-50/70 p-4"
+              >
+                <div className="flex flex-1 items-center gap-3">
+                  <div className="size-10 shrink-0 animate-pulse rounded-2xl bg-stone-200/80" />
+                  <div className="flex-1 space-y-2">
+                    <div className="h-3.5 w-40 animate-pulse rounded-full bg-stone-200/80" />
+                    <div className="h-3 w-64 max-w-full animate-pulse rounded-full bg-stone-200/60" />
+                  </div>
+                </div>
+                <div className="space-y-2 text-right">
+                  <div className="ml-auto h-4 w-20 animate-pulse rounded-full bg-stone-200/80" />
+                  <div className="ml-auto h-3 w-24 animate-pulse rounded-full bg-stone-200/60" />
+                </div>
+              </div>
+            ))}
           </div>
         ) : expenses.length === 0 ? (
           <div className="mt-6 flex flex-col items-center justify-center rounded-2xl border border-dashed border-black/10 bg-stone-50/60 px-6 py-12 text-center">
@@ -453,10 +501,10 @@ export function ExpenseSection({ defaultPaidBy, isAdmin = false }: ExpenseSectio
 
                   <div className="flex items-center justify-between gap-4 sm:shrink-0 sm:justify-end">
                     <div className="sm:text-right">
-                      <p className="text-base font-semibold text-ink">
+                      <p className="text-base font-bold text-ink tabular-nums">
                         {formatCurrency(expense.amount)}
                       </p>
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs text-slate-500 tabular-nums">
                         {formatCurrency(share)} / person ({expense.splitAmong})
                       </p>
                     </div>
@@ -498,14 +546,16 @@ export function ExpenseSection({ defaultPaidBy, isAdmin = false }: ExpenseSectio
         onSave={handleSave}
       />
 
-      {isAdmin ? (
-        <ShareModal
-          open={shareOpen}
-          totalAmount={stats.total}
-          splitShareAmount={stats.totalShare}
-          expenseCount={expenses.length}
-          onClose={() => setShareOpen(false)}
-        />
+      {isAdmin && shareOpen ? (
+        <Suspense fallback={null}>
+          <ShareModal
+            open={shareOpen}
+            totalAmount={stats.total}
+            splitShareAmount={stats.totalShare}
+            expenseCount={expenses.length}
+            onClose={() => setShareOpen(false)}
+          />
+        </Suspense>
       ) : null}
 
       {previewReceipt ? (

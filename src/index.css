@@ -1,12 +1,14 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
-  --color-ink: #10211e;
-  --color-harbor: #0f766e;
-  --color-harbor-dark: #115e59;
-  --color-paper: #f3f0e8;
-  --color-foam: #e6f3f0;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --color-ink: #0b1f1c;
+  --color-ink-soft: #14332e;
+  --color-harbor: #0d7a6f;
+  --color-harbor-dark: #0a5f56;
+  --color-harbor-bright: #14b8a6;
+  --color-paper: #f6f4ef;
+  --color-foam: #e6f4f1;
 }
 
 html,
@@ -22,12 +24,33 @@ body {
   color: var(--color-ink);
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 button,
 input,
-select {
+select,
+textarea {
   font: inherit;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes fw-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fw-fade-up {
+  animation: fw-fade-up 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {

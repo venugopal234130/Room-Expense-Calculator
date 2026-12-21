@@ -159,7 +159,7 @@ export function ShareModal({
   function buildShareText(receipt: GeneratedReceipt): string {
     const absUrl = getAbsoluteReceiptUrl(receipt.downloadUrl);
     const entryLabel = expenseCount === 1 ? "expense" : "expenses";
-    const base = `RoomRentExpense PDF Statement: Your individual share is ${formatCurrency(splitShareAmount)} (Total: ${formatCurrency(totalAmount)} across ${expenseCount} ${entryLabel}).`;
+    const base = `FlatWallet PDF Statement: Your individual share is ${formatCurrency(splitShareAmount)} (Total: ${formatCurrency(totalAmount)} across ${expenseCount} ${entryLabel}).`;
     const notePart = note.trim() ? ` Note: ${note.trim()}` : "";
     return `${base}${notePart} Download PDF: ${absUrl}`;
   }
