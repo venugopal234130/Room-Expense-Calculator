@@ -120,7 +120,7 @@ export function AdminPanel({ currentPhone }: { currentPhone: string | null }) {
             <ShieldCheck className="size-4" aria-hidden="true" />
             Admin console
           </p>
-          <h2 id="admin-heading" className="mt-1.5 text-2xl font-semibold tracking-tight text-ink">
+          <h2 id="admin-heading" className="mt-1.5 text-2xl font-bold tracking-[-0.025em] text-ink">
             Full System Overview
           </h2>
           <p className="mt-1 text-sm text-slate-600">
@@ -142,35 +142,35 @@ export function AdminPanel({ currentPhone }: { currentPhone: string | null }) {
       {error ? <Alert onDismiss={() => setError(null)}>{error}</Alert> : null}
 
       {overview ? (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-3xl border border-black/5 bg-white p-5 shadow-[0_20px_60px_-48px_rgba(16,33,30,0.45)]">
-            <p className="text-xs font-medium uppercase tracking-wider text-slate-500">Users</p>
-            <p className="mt-2 text-2xl font-semibold text-ink">{overview.totalUsers}</p>
+        <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-3xl border border-slate-900/[0.06] bg-white p-5 shadow-[0_18px_50px_-38px_rgba(11,31,28,0.35)]">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">Users</p>
+            <p className="mt-2 text-2xl font-bold text-ink tabular-nums">{overview.totalUsers}</p>
             <p className="mt-1 text-xs text-slate-500">{overview.adminCount} admin</p>
           </div>
-          <div className="rounded-3xl border border-black/5 bg-white p-5 shadow-[0_20px_60px_-48px_rgba(16,33,30,0.45)]">
-            <p className="text-xs font-medium uppercase tracking-wider text-slate-500">All expenses</p>
-            <p className="mt-2 text-2xl font-semibold text-ink">
+          <div className="rounded-3xl border border-slate-900/[0.06] bg-white p-5 shadow-[0_18px_50px_-38px_rgba(11,31,28,0.35)]">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">All expenses</p>
+            <p className="mt-2 text-2xl font-bold text-ink tabular-nums">
               {formatCurrency(overview.totalExpenseAmount)}
             </p>
             <p className="mt-1 text-xs text-slate-500">{overview.totalExpenses} entries</p>
           </div>
-          <div className="rounded-3xl border border-black/5 bg-white p-5 shadow-[0_20px_60px_-48px_rgba(16,33,30,0.45)]">
-            <p className="text-xs font-medium uppercase tracking-wider text-slate-500">PDF receipts</p>
-            <p className="mt-2 text-2xl font-semibold text-harbor">
+          <div className="rounded-3xl border border-slate-900/[0.06] bg-white p-5 shadow-[0_18px_50px_-38px_rgba(11,31,28,0.35)]">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">PDF receipts</p>
+            <p className="mt-2 text-2xl font-bold text-harbor tabular-nums">
               {overview.totalReceiptsGenerated}
             </p>
             <p className="mt-1 text-xs text-slate-500">Saved in PostgreSQL</p>
           </div>
-          <div className="rounded-3xl border border-black/5 bg-white p-5 shadow-[0_20px_60px_-48px_rgba(16,33,30,0.45)]">
-            <p className="text-xs font-medium uppercase tracking-wider text-slate-500">OTP logs</p>
-            <p className="mt-2 text-2xl font-semibold text-ink">{overview.totalOtpChallenges}</p>
+          <div className="rounded-3xl border border-slate-900/[0.06] bg-white p-5 shadow-[0_18px_50px_-38px_rgba(11,31,28,0.35)]">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">OTP logs</p>
+            <p className="mt-2 text-2xl font-bold text-ink tabular-nums">{overview.totalOtpChallenges}</p>
             <p className="mt-1 text-xs text-slate-500">Total login challenges</p>
           </div>
         </div>
       ) : null}
 
-      <div className="rounded-3xl border border-black/5 bg-white p-4 shadow-[0_20px_60px_-48px_rgba(16,33,30,0.45)] sm:p-6">
+      <div className="rounded-3xl border border-slate-900/[0.06] bg-white p-4 shadow-[0_18px_50px_-38px_rgba(11,31,28,0.35)] sm:p-6">
         <div className="flex flex-wrap gap-2 border-b border-black/5 pb-3">
           <button
             type="button"

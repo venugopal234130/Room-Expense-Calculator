@@ -87,7 +87,7 @@ export function VerifyOtpPage() {
 
   return (
     <AuthLayout>
-      <div className="rounded-[28px] border border-black/5 bg-white px-6 py-7 shadow-[0_24px_80px_-40px_rgba(16,33,30,0.55)] sm:px-8 sm:py-9">
+      <div className="rounded-[28px] border border-slate-900/[0.06] bg-white/95 px-6 py-8 shadow-[0_30px_90px_-42px_rgba(11,31,28,0.38),0_2px_6px_rgba(11,31,28,0.03)] backdrop-blur sm:px-9 sm:py-10">
         <button
           type="button"
           onClick={() => navigate("/login")}

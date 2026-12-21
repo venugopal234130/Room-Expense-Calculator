@@ -9,21 +9,23 @@ type DashboardLayoutProps = {
 
 export function DashboardLayout({ onLogout, children }: DashboardLayoutProps) {
   return (
-    <div className="min-h-svh bg-[#f7f5f0] text-ink">
-      <header className="sticky top-0 z-10 border-b border-black/5 bg-white/90 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4 sm:px-6">
-          <Logo />
+    <div className="min-h-svh bg-paper text-ink">
+      <header className="sticky top-0 z-20 border-b border-slate-900/[0.06] bg-white/80 backdrop-blur-xl">
+        <div className="mx-auto flex h-[68px] max-w-6xl items-center justify-between px-4 sm:px-6 lg:px-8">
+          <Logo showTagline />
           <button
             type="button"
             onClick={onLogout}
-            className="inline-flex h-10 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-slate-700 transition hover:bg-stone-100"
+            className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-900/[0.08] bg-white px-3.5 text-sm font-semibold text-slate-700 shadow-xs transition hover:border-slate-900/15 hover:bg-stone-50 hover:text-ink"
           >
             <LogOut className="size-4" aria-hidden="true" />
             Log out
           </button>
         </div>
       </header>
-      <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10">{children}</main>
+      <main className="animate-fw-fade-up mx-auto max-w-6xl px-4 py-7 sm:px-6 sm:py-9 lg:px-8">
+        {children}
+      </main>
     </div>
   );
 }

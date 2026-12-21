@@ -1,4 +1,4 @@
-# RoomRentExpense Calculator
+# FlatWallet
 
 Phone-number OTP sign-in for the existing Spring Boot API. The UI requests a code, verifies it, keeps the JWT in memory, and loads `/api/me`.
 
