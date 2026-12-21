@@ -22,15 +22,11 @@ These settings do not rename endpoints or change the success DTOs.
 
 `src/main/java/com/example/otp/config/CorsConfig.java` registers CORS for `/api/**`.
 
-Allowed origins come from `app.cors.allowed-origins`:
+`CorsConfig` always allows local Vite origins (`http://localhost:*`, `http://127.0.0.1:*`, `http://[::1]:*`) and the deployed UI at `https://room-expense-calculator.onrender.com`. Extra origins can be added with `app.cors.allowed-origins`.
 
-```yaml
-app:
-  cors:
-    allowed-origins: http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173
-```
+The deployed API was rejecting that frontend with `403 Invalid CORS request` because `application.yml` replaced the default list and left the Render origin out.
 
-Allowed methods are `GET`, `POST`, and `OPTIONS`. Allowed headers are `Authorization`, `Content-Type`, and `Accept`. Credentials are off because the token is sent in the Authorization header, not a cookie.
+Allowed methods are `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, and `OPTIONS`. All request headers are allowed. Credentials stay off because the token is sent in the Authorization header, not a cookie.
 
 `src/main/resources/application.yml` also sets:
 
