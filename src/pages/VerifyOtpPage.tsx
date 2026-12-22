@@ -1,6 +1,6 @@
 import { ArrowLeft } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Navigate, useNavigate } from "react-router";
+import { Navigate, useLocation, useNavigate } from "react-router";
 import { AuthLayout } from "../components/auth/AuthLayout.tsx";
 import { OtpInput } from "../components/auth/OtpInput.tsx";
 import { Alert } from "../components/common/Alert.tsx";
@@ -13,6 +13,7 @@ import { formatPhoneDisplay } from "../utils/phoneValidation.ts";
 
 export function VerifyOtpPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { pendingPhone, completeLogin } = useAuth();
   const [otp, setOtp] = useState(emptyOtp);
   const [submitting, setSubmitting] = useState(false);
@@ -49,7 +50,7 @@ export function VerifyOtpPage() {
         setError("The server did not return an access token. Please try again.");
         return;
       }
-      completeLogin(session, phone.e164);
+      completeLogin(session, phone.e164, `/dashboard${location.search}`);
     } catch (caught) {
       setError(
         caught instanceof ApiError
@@ -90,7 +91,7 @@ export function VerifyOtpPage() {
       <div className="rounded-[28px] border border-slate-900/[0.06] bg-white/95 px-6 py-8 shadow-[0_30px_90px_-42px_rgba(11,31,28,0.38),0_2px_6px_rgba(11,31,28,0.03)] backdrop-blur sm:px-9 sm:py-10">
         <button
           type="button"
-          onClick={() => navigate("/login")}
+          onClick={() => navigate(`/login${location.search}`)}
           className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 hover:text-ink"
         >
           <ArrowLeft className="size-4" aria-hidden="true" />

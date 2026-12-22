@@ -18,6 +18,8 @@ import {
   validateReceiptFile,
   type ExpenseFormValues,
 } from "../../utils/expenseValidation.ts";
+import type { GroupExpenseOptions } from "../../services/expenseService.ts";
+import type { GroupMember } from "../../services/groupService.ts";
 import { Alert } from "../common/Alert.tsx";
 import { Button } from "../common/Button.tsx";
 
@@ -26,12 +28,15 @@ type ExpenseFormModalProps = {
   defaultPaidBy: string;
   initialExpense: Expense | null;
   saving?: boolean;
+  groupMembers?: GroupMember[];
+  currentUserId?: string;
   onClose: () => void;
   onSave: (
     values: ExpenseFormValues,
     receipt: ExpenseReceipt | null,
     receiptFile: File | null,
     clearReceipt: boolean,
+    groupOptions?: GroupExpenseOptions,
   ) => void | Promise<void>;
 };
 
@@ -45,6 +50,8 @@ export function ExpenseFormModal({
   defaultPaidBy,
   initialExpense,
   saving = false,
+  groupMembers,
+  currentUserId,
   onClose,
   onSave,
 }: ExpenseFormModalProps) {
@@ -53,13 +60,19 @@ export function ExpenseFormModal({
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
   const [clearReceipt, setClearReceipt] = useState(false);
   const [receiptError, setReceiptError] = useState<string | null>(null);
+  const [splitType, setSplitType] = useState<"EQUAL" | "CUSTOM" | "LEGACY">("EQUAL");
+  const [customSplitUsers, setCustomSplitUsers] = useState<string[]>([]);
+  const [customSplitAmounts, setCustomSplitAmounts] = useState<Record<string, string>>({});
+  const [splitError, setSplitError] = useState<string | null>(null);
   const pendingObjectUrlRef = useRef<string | null>(null);
+  const groupMode = Boolean(groupMembers && currentUserId);
 
   const {
     register,
     handleSubmit,
     reset,
     watch,
+    setValue,
     formState: { errors },
   } = useForm<ExpenseFormValues>({
     resolver: zodResolver(expenseFormSchema),
@@ -68,8 +81,8 @@ export function ExpenseFormModal({
       title: "",
       amount: undefined as unknown as number,
       date: todayIsoDate(),
-      paidBy: defaultPaidBy,
-      splitAmong: 1,
+      paidBy: groupMode ? currentUserId! : defaultPaidBy,
+      splitAmong: groupMembers?.length ?? 1,
       paymentMode: "UPI",
       status: "Paid",
       notes: "",
@@ -78,7 +91,9 @@ export function ExpenseFormModal({
 
   useEffect(() => {
     if (!open) return;
+    const groupMode = Boolean(groupMembers && currentUserId);
     setReceiptError(null);
+    setSplitError(null);
     setReceiptFile(null);
     setClearReceipt(false);
     pendingObjectUrlRef.current = null;
@@ -88,28 +103,36 @@ export function ExpenseFormModal({
         title: initialExpense.title,
         amount: initialExpense.amount,
         date: initialExpense.date,
-        paidBy: initialExpense.paidBy,
+        paidBy: groupMode ? initialExpense.paidByUserId ?? currentUserId! : initialExpense.paidBy,
         splitAmong: initialExpense.splitAmong,
         paymentMode: initialExpense.paymentMode,
         status: initialExpense.status,
         notes: initialExpense.notes,
       });
       setReceipt(initialExpense.receipt);
+      setSplitType(initialExpense.splitType ?? "LEGACY");
+      setCustomSplitUsers(initialExpense.splits?.map((split) => split.userId) ?? []);
+      setCustomSplitAmounts(Object.fromEntries(
+        (initialExpense.splits ?? []).map((split) => [split.userId, String(split.shareAmount)]),
+      ));
     } else {
       reset({
         category: "Room Rent",
         title: "",
         amount: undefined as unknown as number,
         date: todayIsoDate(),
-        paidBy: defaultPaidBy,
-        splitAmong: 1,
+        paidBy: groupMode ? currentUserId! : defaultPaidBy,
+        splitAmong: groupMembers?.length ?? 1,
         paymentMode: "UPI",
         status: "Paid",
         notes: "",
       });
       setReceipt(null);
+      setSplitType("EQUAL");
+      setCustomSplitUsers(groupMembers?.map((member) => member.userId) ?? []);
+      setCustomSplitAmounts({});
     }
-  }, [open, initialExpense, defaultPaidBy, reset]);
+  }, [open, initialExpense, defaultPaidBy, reset, groupMembers, currentUserId]);
 
   useEffect(() => {
     if (!open) return;
@@ -134,7 +157,11 @@ export function ExpenseFormModal({
   if (!open) return null;
 
   const amountVal = Number(watch("amount"));
-  const splitVal = Number(watch("splitAmong"));
+  const splitVal = groupMembers && splitType === "EQUAL"
+    ? groupMembers.length
+    : groupMembers && splitType === "CUSTOM"
+      ? customSplitUsers.length
+      : Number(watch("splitAmong"));
   const perPerson =
     Number.isFinite(amountVal) && amountVal > 0 && Number.isInteger(splitVal) && splitVal >= 1
       ? amountVal / splitVal
@@ -223,6 +250,45 @@ export function ExpenseFormModal({
         <form
           noValidate
           onSubmit={handleSubmit((values) => {
+            if (groupMode) {
+              if (splitType === "LEGACY") {
+                setSplitError("Migrated historical expenses are read-only so no old split participants are invented.");
+                return;
+              }
+              const splits = splitType === "CUSTOM"
+                ? customSplitUsers.map((userId) => ({
+                    userId,
+                    shareAmount: Number(customSplitAmounts[userId]),
+                  }))
+                : [];
+              if (splitType === "CUSTOM") {
+                const totalCents = splits.reduce(
+                  (total, split) => total + Math.round(split.shareAmount * 100),
+                  0,
+                );
+                if (
+                  splits.length === 0 ||
+                  splits.some((split) => !Number.isFinite(split.shareAmount) || split.shareAmount <= 0) ||
+                  totalCents !== Math.round(values.amount * 100)
+                ) {
+                  setSplitError("Custom shares must be positive and add up to the expense amount.");
+                  return;
+                }
+              }
+              const selectedPayer = groupMembers?.some((member) => member.userId === values.paidBy);
+              if (!selectedPayer) {
+                setSplitError("Choose a payer who is an active group member.");
+                return;
+              }
+              setSplitError(null);
+              pendingObjectUrlRef.current = null;
+              void onSave(values, receipt, receiptFile, clearReceipt, {
+                paidByUserId: values.paidBy,
+                splitType,
+                splits,
+              });
+              return;
+            }
             pendingObjectUrlRef.current = null;
             void onSave(values, receipt, receiptFile, clearReceipt);
           })}
@@ -299,51 +365,146 @@ export function ExpenseFormModal({
               ) : null}
             </div>
 
-            <div>
-              <label htmlFor="expense-split" className="text-sm font-medium text-slate-700">
-                Split among (people) <span className="text-rose-600">*</span>
-              </label>
-              <input
-                id="expense-split"
-                type="number"
-                step="1"
-                min="1"
-                max="50"
-                inputMode="numeric"
-                className={errors.splitAmong ? errorFieldClass : fieldClass}
-                {...register("splitAmong")}
-              />
-              {errors.splitAmong ? (
-                <p className="mt-1 text-xs text-rose-700">{errors.splitAmong.message}</p>
-              ) : null}
-            </div>
-
-            {perPerson !== null ? (
-              <div className="rounded-2xl border border-teal-800/15 bg-teal-50/70 px-4 py-3 text-sm text-ink sm:col-span-2">
-                <span className="text-slate-600">Per-person share: </span>
-                <span className="font-semibold text-harbor">{formatCurrency(perPerson)}</span>
-                <span className="text-slate-500">
-                  {" "}
-                  ({splitVal} {splitVal === 1 ? "person" : "people"})
-                </span>
-              </div>
-            ) : null}
-
-            <div>
-              <label htmlFor="expense-paid-by" className="text-sm font-medium text-slate-700">
-                Paid by <span className="text-rose-600">*</span>
-              </label>
-              <input
-                id="expense-paid-by"
-                type="text"
-                placeholder="Name or mobile number"
-                className={errors.paidBy ? errorFieldClass : fieldClass}
-                {...register("paidBy")}
-              />
-              {errors.paidBy ? (
-                <p className="mt-1 text-xs text-rose-700">{errors.paidBy.message}</p>
-              ) : null}
-            </div>
+            {groupMode ? (
+              <>
+                <input type="hidden" {...register("splitAmong")} />
+                <div>
+                  <label htmlFor="expense-split-type" className="text-sm font-medium text-slate-700">
+                    Split type
+                  </label>
+                  <select
+                    id="expense-split-type"
+                    value={splitType}
+                    disabled={splitType === "LEGACY"}
+                    onChange={(event) => {
+                      const nextType = event.target.value as "EQUAL" | "CUSTOM";
+                      setSplitType(nextType);
+                      setSplitError(null);
+                      setValue("splitAmong", nextType === "EQUAL"
+                        ? groupMembers?.length ?? 1
+                        : customSplitUsers.length || groupMembers?.length || 1);
+                    }}
+                    className={fieldClass}
+                  >
+                    {splitType === "LEGACY" ? <option value="LEGACY">Historical (read only)</option> : null}
+                    <option value="EQUAL">Equal across all members</option>
+                    <option value="CUSTOM">Custom shares</option>
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="expense-paid-by" className="text-sm font-medium text-slate-700">
+                    Paid by
+                  </label>
+                  <select id="expense-paid-by" className={fieldClass} {...register("paidBy")}>
+                    {groupMembers?.map((member) => (
+                      <option key={member.userId} value={member.userId}>
+                        {member.phoneNumber}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                {splitType === "CUSTOM" ? (
+                  <div className="space-y-3 rounded-2xl border border-black/10 bg-stone-50/70 p-4 sm:col-span-2">
+                    <p className="text-sm font-medium text-slate-700">Choose participants and set each share</p>
+                    {groupMembers?.map((member) => {
+                      const selected = customSplitUsers.includes(member.userId);
+                      return (
+                        <div key={member.userId} className="flex items-center gap-3">
+                          <input
+                            type="checkbox"
+                            aria-label={`Include ${member.phoneNumber}`}
+                            checked={selected}
+                            onChange={(event) => {
+                              const nextUsers = event.target.checked
+                                ? [...customSplitUsers, member.userId]
+                                : customSplitUsers.filter((id) => id !== member.userId);
+                              setCustomSplitUsers(nextUsers);
+                              setValue("splitAmong", Math.max(1, nextUsers.length));
+                              setSplitError(null);
+                            }}
+                            className="size-4 accent-teal-800"
+                          />
+                          <span className="min-w-0 flex-1 truncate text-sm text-slate-700">
+                            {member.phoneNumber}
+                          </span>
+                          {selected ? (
+                            <input
+                              aria-label={`Share for ${member.phoneNumber}`}
+                              type="number"
+                              min="0.01"
+                              step="0.01"
+                              inputMode="decimal"
+                              value={customSplitAmounts[member.userId] ?? ""}
+                              onChange={(event) => {
+                                setCustomSplitAmounts((current) => ({
+                                  ...current,
+                                  [member.userId]: event.target.value,
+                                }));
+                                setSplitError(null);
+                              }}
+                              placeholder="₹ share"
+                              className="h-10 w-32 rounded-xl border border-black/10 bg-white px-3 text-sm outline-none focus:border-harbor"
+                            />
+                          ) : null}
+                        </div>
+                      );
+                    })}
+                    <p className="text-xs text-slate-500">
+                      Enter shares totalling {Number.isFinite(amountVal) ? formatCurrency(amountVal) : "the expense amount"}.
+                    </p>
+                  </div>
+                ) : splitType === "EQUAL" && amountVal > 0 ? (
+                  <div className="rounded-2xl border border-teal-800/15 bg-teal-50/70 px-4 py-3 text-sm text-ink sm:col-span-2">
+                    Equal shares are calculated across {groupMembers?.length ?? 0} active group members.
+                  </div>
+                ) : null}
+              </>
+            ) : (
+              <>
+                <div>
+                  <label htmlFor="expense-split" className="text-sm font-medium text-slate-700">
+                    Split among (people) <span className="text-rose-600">*</span>
+                  </label>
+                  <input
+                    id="expense-split"
+                    type="number"
+                    step="1"
+                    min="1"
+                    max="50"
+                    inputMode="numeric"
+                    className={errors.splitAmong ? errorFieldClass : fieldClass}
+                    {...register("splitAmong")}
+                  />
+                  {errors.splitAmong ? (
+                    <p className="mt-1 text-xs text-rose-700">{errors.splitAmong.message}</p>
+                  ) : null}
+                </div>
+                {perPerson !== null ? (
+                  <div className="rounded-2xl border border-teal-800/15 bg-teal-50/70 px-4 py-3 text-sm text-ink sm:col-span-2">
+                    <span className="text-slate-600">Per-person share: </span>
+                    <span className="font-semibold text-harbor">{formatCurrency(perPerson)}</span>
+                    <span className="text-slate-500">
+                      {" "}({splitVal} {splitVal === 1 ? "person" : "people"})
+                    </span>
+                  </div>
+                ) : null}
+                <div>
+                  <label htmlFor="expense-paid-by" className="text-sm font-medium text-slate-700">
+                    Paid by <span className="text-rose-600">*</span>
+                  </label>
+                  <input
+                    id="expense-paid-by"
+                    type="text"
+                    placeholder="Name or mobile number"
+                    className={errors.paidBy ? errorFieldClass : fieldClass}
+                    {...register("paidBy")}
+                  />
+                  {errors.paidBy ? (
+                    <p className="mt-1 text-xs text-rose-700">{errors.paidBy.message}</p>
+                  ) : null}
+                </div>
+              </>
+            )}
 
             <div className="grid grid-cols-2 gap-3">
               <div>
@@ -467,6 +628,8 @@ export function ExpenseFormModal({
               ) : null}
             </div>
           </div>
+
+          {splitError ? <p className="mt-3 text-sm text-rose-700">{splitError}</p> : null}
 
           <div className="mt-6 flex flex-col-reverse gap-2 border-t border-black/5 pt-4 sm:flex-row sm:justify-end">
             <Button

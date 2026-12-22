@@ -53,6 +53,16 @@ describe("API error mapping", () => {
     expect(failure.message).not.toMatch(/JDBC/);
   });
 
+  it("preserves group conflict and expiration messages", () => {
+    const conflict = toApiError(
+      httpError(409, { message: "A pending invitation already exists for this phone number" }),
+    );
+    const expired = toApiError(httpError(410, { message: "This invitation has expired" }));
+
+    expect(conflict.message).toMatch(/pending invitation already exists/i);
+    expect(expired.message).toMatch(/invitation has expired/i);
+  });
+
   it("passes through an existing API error", () => {
     const original = new ApiError("Already mapped", "unknown", 418);
     expect(toApiError(original)).toBe(original);

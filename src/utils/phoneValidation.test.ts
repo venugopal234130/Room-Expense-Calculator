@@ -3,6 +3,7 @@ import {
   findCountry,
   formatPhoneDisplay,
   isValidE164,
+  normalizeInvitationPhone,
   toE164,
   validatePhone,
 } from "./phoneValidation.ts";
@@ -44,5 +45,13 @@ describe("phone validation", () => {
   it("formats a known number for display", () => {
     expect(formatPhoneDisplay("+919876543210")).toBe("+91 98765 43210");
     expect(formatPhoneDisplay("+441234567890")).toBe("+44 12345 67890");
+  });
+
+  it("normalizes Indian invite numbers and accepts international E.164 values", () => {
+    expect(normalizeInvitationPhone("8897592292")).toBe("+918897592292");
+    expect(normalizeInvitationPhone("91 88975 92292")).toBe("+918897592292");
+    expect(normalizeInvitationPhone("+1 (202) 555-0143")).toBe("+12025550143");
+    expect(normalizeInvitationPhone("1234567890")).toBeNull();
+    expect(normalizeInvitationPhone("+012345678")).toBeNull();
   });
 });

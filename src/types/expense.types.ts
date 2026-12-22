@@ -25,14 +25,27 @@ export type ExpenseReceipt = {
   previewUrl: string;
 };
 
+export type ExpenseSplitType = "EQUAL" | "CUSTOM" | "LEGACY";
+
+export type ExpenseSplit = {
+  userId: string;
+  phoneNumber: string;
+  shareAmount: number;
+};
+
 export type Expense = {
   id: string;
+  groupId?: string;
+  createdByUserId?: string | null;
+  paidByUserId?: string | null;
   category: ExpenseCategory;
   title: string;
   amount: number;
   date: string; // YYYY-MM-DD
   paidBy: string;
   splitAmong: number;
+  splitType?: ExpenseSplitType;
+  splits?: ExpenseSplit[];
   paymentMode: PaymentMode;
   status: ExpenseStatus;
   notes: string;

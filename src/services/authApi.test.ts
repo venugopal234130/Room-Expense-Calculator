@@ -20,6 +20,7 @@ describe("auth and profile API integration", () => {
   it("requests an OTP with the E.164 number", async () => {
     mock.onPost("/api/auth/request-otp").reply((config) => {
       expect(JSON.parse(String(config.data))).toEqual({ phoneNumber: "+919876543210" });
+      expect(config.timeout).toBe(120_000);
       return [200, { message: "OTP sent if the number is eligible" }];
     });
 

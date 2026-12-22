@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import { AuthLayout } from "../components/auth/AuthLayout.tsx";
 import { PhoneForm } from "../components/auth/PhoneForm.tsx";
 import { Alert } from "../components/common/Alert.tsx";
@@ -9,6 +9,7 @@ import { requestOtp } from "../services/authService.ts";
 
 export function LoginPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { pendingPhone, setPendingPhone, notice, dismissNotice } = useAuth();
   const [submitting, setSubmitting] = useState(false);
   const [slowWake, setSlowWake] = useState(false);
@@ -48,7 +49,7 @@ export function LoginPage() {
           ) : null}
           {slowWake && submitting ? (
             <Alert tone="info">
-              Waking up the FlatWallet server — this can take a few extra seconds on first visit.
+              Waking up the FlatWallet server. The first response can take up to a minute; keep this page open.
             </Alert>
           ) : null}
           {error ? <Alert>{error}</Alert> : null}
@@ -70,7 +71,7 @@ export function LoginPage() {
                 countryIso: value.countryIso,
                 nationalNumber: value.nationalNumber,
               });
-              navigate("/verify-otp");
+              navigate(`/verify-otp${location.search}`);
             } catch (caught) {
               setError(
                 caught instanceof ApiError

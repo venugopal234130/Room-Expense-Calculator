@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -12,6 +12,16 @@ const { requestOtp, verifyOtp, getProfile } = vi.hoisted(() => ({
   requestOtp: vi.fn(),
   verifyOtp: vi.fn(),
   getProfile: vi.fn(),
+}));
+
+const groupMocks = vi.hoisted(() => ({
+  acceptInvitationToken: vi.fn(),
+  listGroups: vi.fn(),
+  listMyInvitations: vi.fn(),
+  listGroupMembers: vi.fn(),
+  getGroupBalances: vi.fn(),
+  getGroupReport: vi.fn(),
+  listSettlements: vi.fn(),
 }));
 
 vi.mock("../services/authService.ts", () => ({
@@ -33,6 +43,27 @@ vi.mock("../services/shareService.ts", () => ({
   listNotifications: vi.fn(async () => []),
   markNotificationRead: vi.fn(),
   markAllNotificationsRead: vi.fn(),
+}));
+
+vi.mock("../services/groupService.ts", () => ({
+  acceptInvitationToken: groupMocks.acceptInvitationToken,
+  acceptInvitation: vi.fn(),
+  archiveGroup: vi.fn(),
+  cancelInvitation: vi.fn(),
+  createGroup: vi.fn(),
+  createGroupInvitation: vi.fn(),
+  getGroupBalances: groupMocks.getGroupBalances,
+  getGroupReport: groupMocks.getGroupReport,
+  leaveGroup: vi.fn(),
+  listGroupInvitations: vi.fn(async () => []),
+  listGroupMembers: groupMocks.listGroupMembers,
+  listGroups: groupMocks.listGroups,
+  listMyInvitations: groupMocks.listMyInvitations,
+  listSettlements: groupMocks.listSettlements,
+  recordSettlement: vi.fn(),
+  rejectInvitation: vi.fn(),
+  removeGroupMember: vi.fn(),
+  setGroupMemberRole: vi.fn(),
 }));
 
 function renderAt(path: string) {
@@ -64,6 +95,17 @@ describe("authentication flow", () => {
       phoneNumber: "+919876543210",
       message: "User authenticated successfully",
     });
+    groupMocks.acceptInvitationToken.mockResolvedValue(undefined);
+    groupMocks.listGroups.mockResolvedValue([]);
+    groupMocks.listMyInvitations.mockResolvedValue([]);
+    groupMocks.listGroupMembers.mockResolvedValue([]);
+    groupMocks.getGroupBalances.mockResolvedValue([]);
+    groupMocks.getGroupReport.mockResolvedValue({
+      totalSpent: 0,
+      expenseCount: 0,
+      categoryTotals: {},
+    });
+    groupMocks.listSettlements.mockResolvedValue([]);
   });
 
   it("blocks the dashboard until a session exists", async () => {
@@ -96,6 +138,24 @@ describe("authentication flow", () => {
     expect(await screen.findByText("You have been signed out.")).toBeInTheDocument();
     expect(getAccessToken()).toBeNull();
     expect(screen.getByRole("heading", { name: "Welcome Back!" })).toBeInTheDocument();
+  });
+
+  it("preserves an invitation link through login and accepts it after OTP verification", async () => {
+    const user = userEvent.setup();
+    renderAt("/login?invite=invite-token");
+
+    await user.type(screen.getByLabelText("Mobile number"), "8897592292");
+    await user.click(screen.getByRole("button", { name: "Send OTP" }));
+    expect(await screen.findByRole("heading", { name: "Enter the code" })).toBeInTheDocument();
+
+    await user.click(screen.getByLabelText("Digit 1 of 6"));
+    await user.paste("123456");
+    await user.click(screen.getByRole("button", { name: "Verify OTP" }));
+
+    await waitFor(() => {
+      expect(groupMocks.acceptInvitationToken).toHaveBeenCalledWith("invite-token");
+    });
+    expect(await screen.findByText("Invitation accepted. You have joined the group.")).toBeInTheDocument();
   });
 
   it("shows a backend failure on the phone form and an invalid code on verify", async () => {

@@ -32,7 +32,7 @@ type AuthContextValue = {
   profileError: string | null;
   notice: string | null;
   setPendingPhone: (phone: PendingPhone) => void;
-  completeLogin: (result: AuthResponse, phoneNumber: string) => void;
+  completeLogin: (result: AuthResponse, phoneNumber: string, redirectTo?: string) => void;
   refreshProfile: () => Promise<void>;
   logout: () => void;
   dismissNotice: () => void;
@@ -99,7 +99,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const completeLogin = useCallback(
-    (result: AuthResponse, nextPhoneNumber: string) => {
+    (result: AuthResponse, nextPhoneNumber: string, redirectTo = "/dashboard") => {
       handlingUnauthorized.current = false;
       setAccessToken(result.accessToken);
       setToken(result.accessToken);
@@ -110,7 +110,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setProfileStatus("idle");
       setProfileError(null);
       setNotice(null);
-      navigate("/dashboard", { replace: true });
+      navigate(redirectTo, { replace: true });
     },
     [navigate],
   );

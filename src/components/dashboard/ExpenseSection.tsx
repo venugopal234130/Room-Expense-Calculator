@@ -36,6 +36,7 @@ import {
   type ExpenseStatus,
 } from "../../types/expense.types.ts";
 import type { ExpenseFormValues } from "../../utils/expenseValidation.ts";
+import type { GroupMember, GroupRole } from "../../services/groupService.ts";
 import {
   createExpense,
   deleteExpense,
@@ -73,6 +74,12 @@ const STATUS_STYLES: Record<ExpenseStatus, string> = {
 type ExpenseSectionProps = {
   defaultPaidBy: string;
   isAdmin?: boolean;
+  groupId?: string;
+  groupName?: string;
+  groupRole?: GroupRole;
+  groupMembers?: GroupMember[];
+  currentUserId?: string;
+  readOnly?: boolean;
 };
 
 function currentMonthPrefix(): string {
@@ -80,7 +87,18 @@ function currentMonthPrefix(): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
 }
 
-export function ExpenseSection({ defaultPaidBy, isAdmin = false }: ExpenseSectionProps) {
+const LEGACY_GROUP_ID = "00000000-0000-0000-0000-000000000001";
+
+export function ExpenseSection({
+  defaultPaidBy,
+  isAdmin = false,
+  groupId,
+  groupName,
+  groupRole,
+  groupMembers,
+  currentUserId,
+  readOnly = false,
+}: ExpenseSectionProps) {
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [shareOpen, setShareOpen] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -100,7 +118,10 @@ export function ExpenseSection({ defaultPaidBy, isAdmin = false }: ExpenseSectio
 
   useEffect(() => {
     let active = true;
-    listExpenses()
+    setLoading(true);
+    setError(null);
+    setExpenses([]);
+    listExpenses(groupId)
       .then((data) => {
         if (active) setExpenses(data);
       })
@@ -120,7 +141,7 @@ export function ExpenseSection({ defaultPaidBy, isAdmin = false }: ExpenseSectio
         }
       });
     };
-  }, []);
+  }, [groupId]);
 
   const stats = useMemo(() => {
     const monthPrefix = currentMonthPrefix();
@@ -133,12 +154,18 @@ export function ExpenseSection({ defaultPaidBy, isAdmin = false }: ExpenseSectio
     for (const item of expenses) {
       total += item.amount;
       if (item.date.startsWith(monthPrefix)) thisMonth += item.amount;
-      totalShare += item.amount / item.splitAmong;
+      if (groupId) {
+        if (item.splitType !== "LEGACY") {
+          totalShare += item.splits?.find((split) => split.userId === currentUserId)?.shareAmount ?? 0;
+        }
+      } else {
+        totalShare += item.amount / item.splitAmong;
+      }
       if (item.status !== "Paid") pendingAmount += item.amount;
       if (item.receipt) receiptsCount += 1;
     }
     return { total, thisMonth, totalShare, pendingAmount, receiptsCount };
-  }, [expenses]);
+  }, [expenses, groupId, currentUserId]);
 
   const filteredExpenses = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -172,24 +199,25 @@ export function ExpenseSection({ defaultPaidBy, isAdmin = false }: ExpenseSectio
     receipt: ExpenseReceipt | null,
     receiptFile: File | null,
     clearReceipt: boolean,
+    groupOptions?: Parameters<typeof createExpense>[2],
   ) {
     setSaving(true);
     setError(null);
     try {
       let saved: Expense;
       if (editingExpense) {
-        saved = await updateExpense(editingExpense.id, values, clearReceipt);
+        saved = await updateExpense(editingExpense.id, values, clearReceipt, groupId, groupOptions);
         if (receiptFile) {
-          saved = await uploadExpenseReceipt(saved.id, receiptFile);
+          saved = await uploadExpenseReceipt(saved.id, receiptFile, groupId);
         }
         setExpenses((current) =>
           current.map((item) => (item.id === editingExpense.id ? saved : item)),
         );
         setFeedback(`Updated "${saved.title}".`);
       } else {
-        saved = await createExpense(values);
+        saved = await createExpense(values, groupId, groupOptions);
         if (receiptFile) {
-          saved = await uploadExpenseReceipt(saved.id, receiptFile);
+          saved = await uploadExpenseReceipt(saved.id, receiptFile, groupId);
         }
         setExpenses((current) => [saved, ...current]);
         setFeedback(`Added "${saved.title}" (${formatCurrency(saved.amount)}).`);
@@ -209,7 +237,7 @@ export function ExpenseSection({ defaultPaidBy, isAdmin = false }: ExpenseSectio
   async function handleDelete(expense: Expense) {
     setError(null);
     try {
-      await deleteExpense(expense.id);
+      await deleteExpense(expense.id, groupId);
       if (expense.receipt?.previewUrl.startsWith("blob:")) {
         URL.revokeObjectURL(expense.receipt.previewUrl);
       }
@@ -248,13 +276,16 @@ export function ExpenseSection({ defaultPaidBy, isAdmin = false }: ExpenseSectio
 
   const hasActiveFilters =
     search.trim() !== "" || categoryFilter !== "All" || statusFilter !== "All";
+  const canShare = groupId
+    ? groupId === LEGACY_GROUP_ID && groupRole === "ADMIN"
+    : isAdmin;
 
   return (
     <section aria-labelledby="expenses-heading" className="mt-8 space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-harbor">
-            FlatWallet
+            {groupName ?? "FlatWallet"}
           </p>
           <h2 id="expenses-heading" className="mt-1.5 text-2xl font-bold tracking-[-0.025em] text-ink">
             Expenses
@@ -264,7 +295,7 @@ export function ExpenseSection({ defaultPaidBy, isAdmin = false }: ExpenseSectio
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {isAdmin ? (
+          {canShare ? (
             <Button
               type="button"
               variant="secondary"
@@ -275,10 +306,12 @@ export function ExpenseSection({ defaultPaidBy, isAdmin = false }: ExpenseSectio
               Share
             </Button>
           ) : null}
-          <Button type="button" onClick={openAddModal} className="sm:w-auto sm:px-5">
-            <Plus className="size-4" aria-hidden="true" />
-            Add Expense
-          </Button>
+          {!readOnly ? (
+            <Button type="button" onClick={openAddModal} className="sm:w-auto sm:px-5">
+              <Plus className="size-4" aria-hidden="true" />
+              Add Expense
+            </Button>
+          ) : null}
         </div>
       </div>
 
@@ -335,7 +368,9 @@ export function ExpenseSection({ defaultPaidBy, isAdmin = false }: ExpenseSectio
           <p className="mt-3 text-2xl font-bold tracking-tight text-harbor tabular-nums">
             {formatCurrency(stats.totalShare)}
           </p>
-          <p className="mt-1 text-xs text-slate-600">Sum of per-person shares</p>
+          <p className="mt-1 text-xs text-slate-600">
+            {groupId ? "Your recorded expense shares" : "Sum of per-person shares"}
+          </p>
         </div>
         <div className="group rounded-3xl border border-slate-900/[0.06] bg-white p-5 shadow-[0_18px_50px_-38px_rgba(11,31,28,0.35)] transition hover:-translate-y-0.5 hover:shadow-[0_24px_60px_-38px_rgba(11,31,28,0.45)]">
           <div className="flex items-center justify-between">
@@ -430,10 +465,12 @@ export function ExpenseSection({ defaultPaidBy, isAdmin = false }: ExpenseSectio
               Start by adding room rent, electricity, Wi-Fi, or groceries along with optional
               receipts.
             </p>
-            <Button type="button" onClick={openAddModal} className="mt-5 sm:w-auto sm:px-5">
-              <Plus className="size-4" aria-hidden="true" />
-              Add your first expense
-            </Button>
+            {!readOnly ? (
+              <Button type="button" onClick={openAddModal} className="mt-5 sm:w-auto sm:px-5">
+                <Plus className="size-4" aria-hidden="true" />
+                Add your first expense
+              </Button>
+            ) : null}
           </div>
         ) : filteredExpenses.length === 0 ? (
           <div className="mt-6 rounded-2xl border border-dashed border-black/10 bg-stone-50/60 px-6 py-10 text-center">
@@ -456,7 +493,11 @@ export function ExpenseSection({ defaultPaidBy, isAdmin = false }: ExpenseSectio
           <div className="mt-5 divide-y divide-black/5">
             {filteredExpenses.map((expense) => {
               const Icon = CATEGORY_ICONS[expense.category];
-              const share = expense.amount / expense.splitAmong;
+              const share = groupId
+                ? expense.splitType === "LEGACY"
+                  ? null
+                  : expense.splits?.find((split) => split.userId === currentUserId)?.shareAmount ?? 0
+                : expense.amount / expense.splitAmong;
               return (
                 <article
                   key={expense.id}
@@ -505,27 +546,38 @@ export function ExpenseSection({ defaultPaidBy, isAdmin = false }: ExpenseSectio
                       <p className="text-base font-bold text-ink tabular-nums">
                         {formatCurrency(expense.amount)}
                       </p>
-                      <p className="text-xs text-slate-500 tabular-nums">
-                        {formatCurrency(share)} / person ({expense.splitAmong})
-                      </p>
+                      {share !== null ? (
+                        <p className="text-xs text-slate-500 tabular-nums">
+                          {groupId ? "Your share: " : ""}{formatCurrency(share)}{groupId ? "" : ` / person (${expense.splitAmong})`}
+                        </p>
+                      ) : (
+                        <p className="text-xs text-slate-500">Historical split details are unavailable</p>
+                      )}
                     </div>
                     <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => openEditModal(expense)}
-                        aria-label={`Edit ${expense.title}`}
-                        className="inline-flex size-9 items-center justify-center rounded-xl text-slate-500 transition hover:bg-stone-100 hover:text-ink"
-                      >
-                        <Pencil className="size-4" aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(expense)}
-                        aria-label={`Delete ${expense.title}`}
-                        className="inline-flex size-9 items-center justify-center rounded-xl text-slate-500 transition hover:bg-rose-50 hover:text-rose-700"
-                      >
-                        <Trash2 className="size-4" aria-hidden="true" />
-                      </button>
+                      {!readOnly && (!groupId || (
+                        expense.splitType !== "LEGACY"
+                        && (groupRole === "ADMIN" || expense.createdByUserId === currentUserId)
+                      )) ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => openEditModal(expense)}
+                            aria-label={`Edit ${expense.title}`}
+                            className="inline-flex size-9 items-center justify-center rounded-xl text-slate-500 transition hover:bg-stone-100 hover:text-ink"
+                          >
+                            <Pencil className="size-4" aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(expense)}
+                            aria-label={`Delete ${expense.title}`}
+                            className="inline-flex size-9 items-center justify-center rounded-xl text-slate-500 transition hover:bg-rose-50 hover:text-rose-700"
+                          >
+                            <Trash2 className="size-4" aria-hidden="true" />
+                          </button>
+                        </>
+                      ) : null}
                     </div>
                   </div>
                 </article>
@@ -540,6 +592,8 @@ export function ExpenseSection({ defaultPaidBy, isAdmin = false }: ExpenseSectio
         defaultPaidBy={defaultPaidBy}
         initialExpense={editingExpense}
         saving={saving}
+        groupMembers={groupId ? groupMembers : undefined}
+        currentUserId={groupId ? currentUserId : undefined}
         onClose={() => {
           setModalOpen(false);
           setEditingExpense(null);
@@ -547,7 +601,7 @@ export function ExpenseSection({ defaultPaidBy, isAdmin = false }: ExpenseSectio
         onSave={handleSave}
       />
 
-      {isAdmin && shareOpen ? (
+      {canShare && shareOpen ? (
         <Suspense fallback={null}>
           <ShareModal
             open={shareOpen}

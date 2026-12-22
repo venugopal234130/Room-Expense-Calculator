@@ -149,6 +149,19 @@ export function isValidE164(phoneNumber: string): boolean {
   return E164_PATTERN.test(phoneNumber);
 }
 
+export function normalizeInvitationPhone(value: string): string | null {
+  const trimmed = value.trim();
+  const digits = digitsOnly(trimmed);
+
+  if (trimmed.startsWith("+")) {
+    const e164 = `+${digits}`;
+    return isValidE164(e164) ? e164 : null;
+  }
+  if (/^[6-9]\d{9}$/.test(digits)) return `+91${digits}`;
+  if (/^91[6-9]\d{9}$/.test(digits)) return `+${digits}`;
+  return null;
+}
+
 export function formatPhoneDisplay(e164: string): string {
   const country = COUNTRIES.find((item) => {
     if (!e164.startsWith(item.dial)) return false;

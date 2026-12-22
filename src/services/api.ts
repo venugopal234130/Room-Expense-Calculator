@@ -91,6 +91,14 @@ export function toApiError(error: unknown): ApiError {
     );
   }
 
+  if (status === 404 || status === 409 || status === 410) {
+    return new ApiError(
+      detail || "The requested group resource is no longer available.",
+      "unknown",
+      status,
+    );
+  }
+
   if (/wait before requesting another otp/i.test(detail)) {
     return new ApiError("Please wait before requesting another code.", "rate_limit", status);
   }

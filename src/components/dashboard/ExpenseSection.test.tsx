@@ -1,14 +1,22 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Expense } from "../../types/expense.types.ts";
 import { ExpenseSection } from "./ExpenseSection.tsx";
 
 const store: Expense[] = [];
+const serviceCalls = vi.hoisted(() => ({
+  listExpenses: vi.fn(),
+  createExpense: vi.fn(),
+}));
 
 vi.mock("../../services/expenseService.ts", () => ({
-  listExpenses: vi.fn(async () => [...store]),
-  createExpense: vi.fn(async (values) => {
+  listExpenses: vi.fn(async (groupId) => {
+    serviceCalls.listExpenses(groupId);
+    return [...store];
+  }),
+  createExpense: vi.fn(async (values, groupId, options) => {
+    serviceCalls.createExpense(values, groupId, options);
     const item: Expense = {
       id: "exp-1",
       ...values,
@@ -43,6 +51,7 @@ vi.mock("../../services/shareService.ts", () => ({
 
 beforeEach(() => {
   store.length = 0;
+  vi.clearAllMocks();
 });
 
 describe("ExpenseSection", () => {
@@ -108,5 +117,42 @@ describe("ExpenseSection", () => {
     await relaxedUser.upload(fileInput, badFile);
 
     expect(await within(dialog).findByText(/JPG, PNG, WEBP image or a PDF/i)).toBeInTheDocument();
+  });
+
+  it("creates an expense in the selected group with an explicit equal split", async () => {
+    const user = userEvent.setup();
+    const member = {
+      userId: "user-1",
+      phoneNumber: "+919876543210",
+      role: "ADMIN" as const,
+      membershipStatus: "ACTIVE" as const,
+      joinedAt: new Date().toISOString(),
+    };
+    render(
+      <ExpenseSection
+        defaultPaidBy={member.phoneNumber}
+        groupId="group-1"
+        groupName="Flat A"
+        groupRole="ADMIN"
+        groupMembers={[member]}
+        currentUserId={member.userId}
+      />,
+    );
+
+    expect(await screen.findByText("No expenses added yet")).toBeInTheDocument();
+    expect(serviceCalls.listExpenses).toHaveBeenCalledWith("group-1");
+    await user.click(screen.getByRole("button", { name: "Add Expense" }));
+    const dialog = screen.getByRole("dialog", { name: "Add Expense" });
+    await user.type(within(dialog).getByLabelText(/Title/i), "Internet bill");
+    await user.type(within(dialog).getByLabelText(/Amount/i), "300");
+    await user.click(within(dialog).getByRole("button", { name: "Save Expense" }));
+
+    await waitFor(() => {
+      expect(serviceCalls.createExpense).toHaveBeenCalledWith(
+        expect.objectContaining({ title: "Internet bill", amount: 300 }),
+        "group-1",
+        { paidByUserId: "user-1", splitType: "EQUAL", splits: [] },
+      );
+    });
   });
 });

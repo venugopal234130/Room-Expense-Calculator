@@ -1,5 +1,6 @@
 export type JwtClaims = {
   sub?: string;
+  userId?: string;
   role?: string;
   iat?: number;
   exp?: number;
@@ -20,6 +21,7 @@ export function decodeJwtClaims(token: string): JwtClaims | null {
     const record = parsed as Record<string, unknown>;
     const claims: JwtClaims = {
       sub: typeof record.sub === "string" ? record.sub : undefined,
+      userId: typeof record.userId === "string" ? record.userId : undefined,
       iat: typeof record.iat === "number" ? record.iat : undefined,
       exp: typeof record.exp === "number" ? record.exp : undefined,
     };

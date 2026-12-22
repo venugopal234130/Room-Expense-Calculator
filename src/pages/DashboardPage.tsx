@@ -1,6 +1,7 @@
 import { ShieldCheck } from "lucide-react";
-import { lazy, Suspense, useEffect, useMemo } from "react";
-import { ExpenseSection } from "../components/dashboard/ExpenseSection.tsx";
+import { useEffect, useMemo } from "react";
+import { useLocation, useNavigate } from "react-router";
+import { GroupWorkspace } from "../components/dashboard/GroupWorkspace.tsx";
 import { ProfileCard } from "../components/dashboard/ProfileCard.tsx";
 import { SessionCard } from "../components/dashboard/SessionCard.tsx";
 import { DashboardLayout } from "../components/layout/DashboardLayout.tsx";
@@ -8,11 +9,9 @@ import { useAuth } from "../hooks/useAuth.ts";
 import { decodeJwtClaims } from "../utils/jwt.ts";
 import { formatPhoneDisplay } from "../utils/phoneValidation.ts";
 
-const AdminPanel = lazy(() =>
-  import("../components/dashboard/AdminPanel.tsx").then((m) => ({ default: m.AdminPanel })),
-);
-
 export function DashboardPage() {
+  const location = useLocation();
+  const navigate = useNavigate();
   const { accessToken, tokenType, phoneNumber, profile, profileStatus, profileError, refreshProfile, logout } =
     useAuth();
 
@@ -24,6 +23,7 @@ export function DashboardPage() {
   const greetingNumber = profile?.phoneNumber ?? phoneNumber;
   const defaultPaidBy = greetingNumber ? formatPhoneDisplay(greetingNumber) : "You";
   const isAdmin = profile?.role === "ADMIN" || claims?.role === "ADMIN";
+  const currentUserId = claims?.userId ?? profile?.id;
 
   return (
     <DashboardLayout onLogout={logout}>
@@ -64,17 +64,14 @@ export function DashboardPage() {
         </div>
       </section>
 
-      <ExpenseSection defaultPaidBy={defaultPaidBy} isAdmin={isAdmin} />
-
-      {isAdmin ? (
-        <Suspense
-          fallback={
-            <div className="mt-10 h-40 animate-pulse rounded-3xl border border-slate-900/[0.06] bg-white" />
-          }
-        >
-          <AdminPanel currentPhone={greetingNumber ?? null} />
-        </Suspense>
-      ) : null}
+      <GroupWorkspace
+        defaultPaidBy={defaultPaidBy}
+        currentUserId={currentUserId}
+        currentPhone={greetingNumber ?? ""}
+        isSystemAdmin={isAdmin}
+        invitationToken={new URLSearchParams(location.search).get("invite") ?? undefined}
+        onInvitationHandled={() => navigate("/dashboard", { replace: true })}
+      />
 
       <div className="mt-8 grid gap-4 lg:grid-cols-2">
         <ProfileCard
